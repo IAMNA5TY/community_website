@@ -305,7 +305,7 @@
     const ch = data.channels || [];
     card('watch', `${title('daily', 'Your watch time', data.watchingNow ? `<span class="status ok">Watching @${esc(data.watchingNow)}</span>` : '')}
       <p>Counted a minute at a time while a streamer is live: when you chatted in the last few minutes, or have their stream open here on na5ty.com (that counts even if you never type). Today resets every day at 5 AM Eastern; the big number is all-time.</p>
-      ${ch.length ? `<div class="wallets">${ch.map((c) => `<a class="wallet" href="#live" data-act="watch" data-slug="${esc(c.channel)}"><b>@${esc(c.channel)}</b><span>${mins(c.minutes)}</span><small class="muted" style="grid-column:1/-1">${mins(c.today)} today · ${mins(c.siteMinutes)} watching here · ${mins(c.chatMinutes)} chatting (all-time)</small></a>`).join('')}</div>`
+      ${ch.length ? `<div class="wallets">${ch.map((c) => `<a class="wallet" href="#live" data-act="watch" data-slug="${esc(c.channel)}"><b>@${esc(c.channel)}</b><span>${mins(c.minutes)}</span><small class="muted" style="grid-column:1/-1">${mins(c.today)} + ${Number(c.todayMsgs) || 0} msgs today · ${mins(c.siteMinutes)} watching here · ${mins(c.chatMinutes)} chatting (all-time)</small></a>`).join('')}</div>`
         : '<p class="muted">Nothing yet. Open a live streamer above, or chat in their Kick chat.</p>'}`);
   }
   const setCheck = (k, v) => { if (S.check[k] !== v) { S.check[k] = v; renderHero(); } };
