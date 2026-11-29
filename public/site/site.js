@@ -8,7 +8,7 @@
   const hue = (name) => { let h = 0; for (const c of String(name || '?')) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
   const keyImg = (a) => `/site/art/keys/${a}.webp`;
 
-  const S = { me: null, partners: [], watch: null, chatTimer: null, words: [], tab: null, points: null, check: {} };
+  const S = { me: null, partners: [], watch: null, chatTimer: null, beatTimer: null, words: [], tab: null, points: null, check: {} };
 
   async function api(path, opts = {}) {
     try {
@@ -145,12 +145,30 @@
       <div class="player"><iframe src="https://player.kick.com/${encodeURIComponent(slug)}?autoplay=true&muted=true" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="${esc(slug)} on Kick"></iframe></div>
       <div class="chatbox"><div class="chatbox__lines" id="chat-lines"><p class="muted" style="padding:8px">${isKick() ? 'Loading chat…' : ''}</p></div>
         ${isKick() ? `<form id="chat-form"><input id="chat-input" maxlength="200" autocomplete="off" placeholder="Chat as @${esc(myName())}…"><button class="btn kick sm" type="submit">${ic('send')}</button></form>`
-          : `<div class="chatbox__note"><b>Sign in with Kick</b> to read and send chat here (it counts for points), or just chat on Kick.<div class="row"><a class="btn kick sm" href="/auth/kick"><span class="k">K</span> Sign in</a></div></div>`}</div>`;
+          : `<div class="chatbox__note"><b>Sign in with Kick</b> to read and send chat here (it counts for points), or just chat on Kick.<div class="row"><a class="btn kick sm" href="/auth/kick"><span class="k">K</span> Sign in</a></div></div>`}</div>
+      <div class="watchtime" id="watch-top"></div>`;
     w.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    clearInterval(S.chatTimer);
-    if (isKick()) { loadChat(); S.chatTimer = setInterval(loadChat, 3500); }
+    clearInterval(S.chatTimer); clearInterval(S.beatTimer);
+    if (isKick()) { loadChat(); S.chatTimer = setInterval(loadChat, 3500); beat(); S.beatTimer = setInterval(beat, 60000); }
+    loadWatchTop(slug);
   }
-  function closeWatch() { S.watch = null; clearInterval(S.chatTimer); $('#watch').classList.add('hidden'); $('#watch').innerHTML = ''; renderWall(); }
+  function closeWatch() { S.watch = null; clearInterval(S.chatTimer); clearInterval(S.beatTimer); $('#watch').classList.add('hidden'); $('#watch').innerHTML = ''; renderWall(); }
+  /* watch time: while a stream is open here and the tab is visible, this minute counts (lib/watch-time.js) */
+  async function beat() {
+    if (!S.watch || document.hidden || !isKick()) return;
+    await api('/api/watch/heartbeat', { method: 'POST', body: { channel: S.watch } });
+  }
+  const mins = (m) => { m = Math.floor(Number(m) || 0); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+  async function loadWatchTop(slug) {
+    const { ok, data } = await api(`/api/watch/top?channel=${encodeURIComponent(slug)}&period=week&limit=5`);
+    const box = $('#watch-top');
+    if (!box || S.watch !== slug) return;
+    const me = myName().toLowerCase();
+    const rows = (ok && data.top) || [];
+    box.innerHTML = `<div class="watchtime__head"><b>Top watchers this week</b><span class="muted">${isKick() ? 'Watching here counts, even if you don\'t chat' : 'Sign in with Kick and watch here to count'}</span></div>
+      ${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li class="${i < 3 ? `m${i + 1}` : ''} ${r.viewer === me ? 'me' : ''}"><span class="rk">${i + 1}</span><b>@${esc(r.viewer)}</b><span class="v">${mins(r.minutes)}</span></li>`).join('')}</ol>`
+        : '<p class="muted">Nobody counted yet this week. Be first.</p>'}`;
+  }
   async function loadChat() {
     if (!S.watch || document.hidden) return;
     const slug = S.watch;
@@ -178,6 +196,8 @@
 
   /* ---------------------------------------------------------------- this week's leaderboard (from the city) */
   async function loadBoard() {
+    const wt = await api('/api/watch/top?period=week&limit=10');
+    S.watchTop = wt.ok ? (wt.data.top || []).map((r) => ({ name: r.viewer, minutes: r.minutes })) : [];
     const { ok, data } = await api('/api/rewards/leaderboard-week');
     const box = $('#board');
     const b = ok && data.board;
@@ -190,7 +210,8 @@
         : `<p class="muted">${empty}</p>`}</div>`;
     box.innerHTML = col('Top trollers', 'zombies', b.trollers || [], (r) => `${fmt(r.points)} pts<small>${fmt(r.plays)} plays</small>`, 'Nobody has trolled yet this week. Be first.')
       + col('Pot fillers', 'tip', b.pots || [], (r) => `${fmt(r.points)} pts<small>${fmt(r.pots)} pot${r.pots === 1 ? '' : 's'}</small>`, 'No pots filled yet this week.')
-      + col('Top chatters', 'balance', b.chatters || [], (r) => `${fmt(r.messages)}<small>messages</small>`, 'No chat counted yet this week.');
+      + col('Top chatters', 'balance', b.chatters || [], (r) => `${fmt(r.messages)}<small>messages</small>`, 'No chat counted yet this week.')
+      + col('Top watchers', 'daily', S.watchTop || [], (r) => `${mins(r.minutes)}<small>watched</small>`, 'No watch time counted yet this week.');
     $('#board-note').textContent = `Last ${b.days || 7} days · updates every few minutes`;
   }
 
@@ -273,10 +294,19 @@
         <div class="row"><a class="btn kick" href="/auth/kick"><span class="k">K</span> Sign in with Kick</a></div></div>`;
       return;
     }
-    grid.innerHTML = ['points', 'citychat', 'discord', 'partner', 'twitch'].map((id) => `<div class="plate ${id === 'points' ? 'wide' : ''}" id="card-${id}"><div class="screws"><i></i><i></i><i></i><i></i></div><p class="muted">Loading…</p></div>`).join('');
+    grid.innerHTML = ['points', 'watch', 'citychat', 'discord', 'partner', 'twitch'].map((id) => `<div class="plate ${id === 'points' || id === 'watch' ? 'wide' : ''}" id="card-${id}"><div class="screws"><i></i><i></i><i></i><i></i></div><p class="muted">Loading…</p></div>`).join('');
     renderPoints(await loadPoints());
     renderHero();
-    loadCityChat(); loadDiscord(); loadPartner(); loadTwitch();
+    loadWatchMe(); loadCityChat(); loadDiscord(); loadPartner(); loadTwitch();
+  }
+  async function loadWatchMe() {
+    const { ok, data } = await api('/api/watch/me');
+    if (!ok) { card('watch', `${title('daily', 'Your watch time')}<p class="muted">${esc(data.error || "Couldn't load this right now.")}</p>`); return; }
+    const ch = data.channels || [];
+    card('watch', `${title('daily', 'Your watch time', data.watchingNow ? `<span class="status ok">Watching @${esc(data.watchingNow)}</span>` : '')}
+      <p>Counted a minute at a time while a streamer is live: when you chatted in the last few minutes, or have their stream open here on na5ty.com (that counts even if you never type).</p>
+      ${ch.length ? `<div class="wallets">${ch.map((c) => `<a class="wallet" href="#live" data-act="watch" data-slug="${esc(c.channel)}"><b>@${esc(c.channel)}</b><span>${mins(c.minutes)}</span><small class="muted" style="grid-column:1/-1">${mins(c.week)} this week · ${mins(c.siteMinutes)} watching here · ${mins(c.chatMinutes)} chatting</small></a>`).join('')}</div>`
+        : '<p class="muted">Nothing yet. Open a live streamer above, or chat in their Kick chat.</p>'}`);
   }
   const setCheck = (k, v) => { if (S.check[k] !== v) { S.check[k] = v; renderHero(); } };
   const card = (id, html) => { const el = $(`#card-${id}`); if (el) el.innerHTML = `<div class="screws"><i></i><i></i><i></i><i></i></div>${html}`; };

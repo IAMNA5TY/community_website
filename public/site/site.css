@@ -303,7 +303,7 @@ a.setup__item[href]:hover { background: rgba(255, 255, 255, .06); }
 .plate-hint .pot-chip { background: var(--accent); color: #140700; }
 
 /* this week's top chat */
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.board { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
 .ranks { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
 .ranks li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: rgba(0, 0, 0, .28); border: 1px solid var(--line); }
 .ranks .rk { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 13px; color: #ddd; background: rgba(255, 255, 255, .08); }
@@ -317,3 +317,9 @@ a.setup__item[href]:hover { background: rgba(255, 255, 255, .06); }
 .ranks li.me { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
 @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
 .tv .screen:has(.scr-img)::before { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .14) 0 2px, transparent 2px 4px); }
+
+/* watch time (lib/watch-time.js) */
+.watchtime { grid-column: 1 / -1; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, .28); border: 1px solid var(--line); }
+.watchtime__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 4px; }
+.watchtime__head b { font-family: var(--display); font-size: 16px; }
+.watchtime__head .muted { font-size: 13px; }
