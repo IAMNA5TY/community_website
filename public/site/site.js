@@ -160,14 +160,14 @@
   }
   const mins = (m) => { m = Math.floor(Number(m) || 0); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
   async function loadWatchTop(slug) {
-    const { ok, data } = await api(`/api/watch/top?channel=${encodeURIComponent(slug)}&period=week&limit=5`);
+    const { ok, data } = await api(`/api/watch/top?channel=${encodeURIComponent(slug)}&period=today&limit=5`);
     const box = $('#watch-top');
     if (!box || S.watch !== slug) return;
     const me = myName().toLowerCase();
     const rows = (ok && data.top) || [];
-    box.innerHTML = `<div class="watchtime__head"><b>Top watchers this week</b><span class="muted">${isKick() ? 'Watching here counts, even if you don\'t chat' : 'Sign in with Kick and watch here to count'}</span></div>
+    box.innerHTML = `<div class="watchtime__head"><b>Top watchers today</b><span class="muted">${isKick() ? 'Watching here counts, even if you don\'t chat' : 'Sign in with Kick and watch here to count'}</span></div>
       ${rows.length ? `<ol class="ranks">${rows.map((r, i) => `<li class="${i < 3 ? `m${i + 1}` : ''} ${r.viewer === me ? 'me' : ''}"><span class="rk">${i + 1}</span><b>@${esc(r.viewer)}</b><span class="v">${mins(r.minutes)}</span></li>`).join('')}</ol>`
-        : '<p class="muted">Nobody counted yet this week. Be first.</p>'}`;
+        : '<p class="muted">Nobody counted yet today. Be first.</p>'}`;
   }
   async function loadChat() {
     if (!S.watch || document.hidden) return;
@@ -196,7 +196,7 @@
 
   /* ---------------------------------------------------------------- this week's leaderboard (from the city) */
   async function loadBoard() {
-    const wt = await api('/api/watch/top?period=week&limit=10');
+    const wt = await api('/api/watch/top?period=today&limit=10');
     S.watchTop = wt.ok ? (wt.data.top || []).map((r) => ({ name: r.viewer, minutes: r.minutes })) : [];
     const { ok, data } = await api('/api/rewards/leaderboard-week');
     const box = $('#board');
@@ -211,7 +211,7 @@
     box.innerHTML = col('Top trollers', 'zombies', b.trollers || [], (r) => `${fmt(r.points)} pts<small>${fmt(r.plays)} plays</small>`, 'Nobody has trolled yet this week. Be first.')
       + col('Pot fillers', 'tip', b.pots || [], (r) => `${fmt(r.points)} pts<small>${fmt(r.pots)} pot${r.pots === 1 ? '' : 's'}</small>`, 'No pots filled yet this week.')
       + col('Top chatters', 'balance', b.chatters || [], (r) => `${fmt(r.messages)}<small>messages</small>`, 'No chat counted yet this week.')
-      + col('Top watchers', 'daily', S.watchTop || [], (r) => `${mins(r.minutes)}<small>watched</small>`, 'No watch time counted yet this week.');
+      + col('Top watchers today', 'daily', S.watchTop || [], (r) => `${mins(r.minutes)}<small>watched</small>`, 'No watch time counted yet today.');
     $('#board-note').textContent = `Last ${b.days || 7} days · updates every few minutes`;
   }
 
@@ -304,8 +304,8 @@
     if (!ok) { card('watch', `${title('daily', 'Your watch time')}<p class="muted">${esc(data.error || "Couldn't load this right now.")}</p>`); return; }
     const ch = data.channels || [];
     card('watch', `${title('daily', 'Your watch time', data.watchingNow ? `<span class="status ok">Watching @${esc(data.watchingNow)}</span>` : '')}
-      <p>Counted a minute at a time while a streamer is live: when you chatted in the last few minutes, or have their stream open here on na5ty.com (that counts even if you never type).</p>
-      ${ch.length ? `<div class="wallets">${ch.map((c) => `<a class="wallet" href="#live" data-act="watch" data-slug="${esc(c.channel)}"><b>@${esc(c.channel)}</b><span>${mins(c.minutes)}</span><small class="muted" style="grid-column:1/-1">${mins(c.week)} this week · ${mins(c.siteMinutes)} watching here · ${mins(c.chatMinutes)} chatting</small></a>`).join('')}</div>`
+      <p>Counted a minute at a time while a streamer is live: when you chatted in the last few minutes, or have their stream open here on na5ty.com (that counts even if you never type). Today resets every day at 5 AM Eastern; the big number is all-time.</p>
+      ${ch.length ? `<div class="wallets">${ch.map((c) => `<a class="wallet" href="#live" data-act="watch" data-slug="${esc(c.channel)}"><b>@${esc(c.channel)}</b><span>${mins(c.minutes)}</span><small class="muted" style="grid-column:1/-1">${mins(c.today)} today · ${mins(c.siteMinutes)} watching here · ${mins(c.chatMinutes)} chatting (all-time)</small></a>`).join('')}</div>`
         : '<p class="muted">Nothing yet. Open a live streamer above, or chat in their Kick chat.</p>'}`);
   }
   const setCheck = (k, v) => { if (S.check[k] !== v) { S.check[k] = v; renderHero(); } };
