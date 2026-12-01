@@ -62,6 +62,7 @@ const twitchIrcMonitor = require("./lib/twitch-irc-monitor");
 const twitchLive = require("./lib/twitch-live");
 const dashboardAccess = require("./lib/dashboard-access");
 const discord = require("./lib/discord");
+const ticketPanel = require("./lib/ticket-panel");
 const kickSubscriberStore = require("./lib/kick-subscriber-store");
 const discordSubRoleRecheck = require("./lib/discord-sub-role-recheck");
 const discordGateway = require("./lib/discord-gateway");
@@ -1095,6 +1096,31 @@ app.post("/api/discord/interactions", async (req, res) => {
         flags: 64,
       },
     });
+  }
+});
+
+/** OPRP ticket panel (OP Ticket Support bot). Developer Portal > Interactions Endpoint URL = https://na5ty.com/api/tickets/interactions */
+app.get("/api/tickets/health", (_req, res) => {
+  const st = ticketPanel.status();
+  res.json({ ok: st.token && st.publicKey, ...st, interactionsUrl: "https://na5ty.com/api/tickets/interactions" });
+});
+
+app.post("/api/tickets/interactions", async (req, res) => {
+  if (!ticketPanel.verify(req)) return res.status(401).send("invalid request signature");
+  let out;
+  try {
+    out = ticketPanel.handle(req.body);
+  } catch (error) {
+    console.warn("[ticket-panel]", error.message);
+    out = { response: { type: 4, data: { content: "Something went wrong. Try again in a minute.", flags: 64 } } };
+  }
+  res.json(out.response);
+  if (out.after) {
+    try {
+      await out.after();
+    } catch (error) {
+      console.warn("[ticket-panel] after:", error.message);
+    }
   }
 });
 
