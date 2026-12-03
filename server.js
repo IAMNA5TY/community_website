@@ -611,6 +611,7 @@ app.get("/api/discord/status", (req, res) => {
   const user = requireKickUser(req, res);
   if (!user) return;
   const kickUsername = user.profile?.username || "";
+  kickSubscriberStore.touchLinkUsername(user.profile?.id, kickUsername);
   kickSubscriberStore.refreshEligibilityFromHistory(
     user.profile?.id,
     kickUsername,
@@ -637,6 +638,7 @@ app.post("/api/discord/claim", async (req, res) => {
     }
 
     const kickUsername = user.profile?.username || "";
+    kickSubscriberStore.touchLinkUsername(user.profile.id, kickUsername);
     const link = kickSubscriberStore.getLinkForKickUser(user.profile.id);
     if (!link?.discordId) {
       kickSubscriberStore.recordClaimAttempt({
