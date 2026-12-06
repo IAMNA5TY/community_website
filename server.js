@@ -784,7 +784,10 @@ app.get("/api/discord/subscribers", (req, res) => {
   }
   res.json({
     ok: true,
-    subscribers: kickSubscriberStore.listActiveSubscribers(200),
+    // ?limit=N (owner only) returns more than the default 200, e.g. the full list for a paid-vs-gifted check
+    subscribers: kickSubscriberStore.listActiveSubscribers(
+      Math.min(5000, Math.max(1, Number(req.query.limit) || 200))
+    ),
     chatBadges: kickSubscriberStore.listChatBadgeRoster(200),
     grants: kickSubscriberStore.listGrants(100),
     recheck: discordSubRoleRecheck.getLastRun(),
