@@ -532,6 +532,31 @@ function resolveWebhookBroadcasterId(payload) {
   );
 }
 
+// Real active subscriber count from Kick (uses the stored broadcaster login). Read by the stream PC for the SUBS number on the bar.
+const kickSubCountCache = { at: 0, value: null };
+app.get("/api/kick/sub-count", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  try {
+    if (!kickSubCountCache.value || Date.now() - kickSubCountCache.at > 60 * 1000) {
+      const accessToken = await kickApi.ensureAccessTokenForBroadcaster(
+        DEFAULT_BROADCASTER_ID,
+        config.kick
+      );
+      const channel = await kickApi.getChannel(accessToken);
+      if (!channel) throw new Error("No channel from Kick");
+      kickSubCountCache.value = {
+        active: Number(channel.active_subscribers_count) || 0,
+        canceled: Number(channel.canceled_subscribers_count) || 0,
+      };
+      kickSubCountCache.at = Date.now();
+    }
+    res.json({ ok: true, ...kickSubCountCache.value, at: kickSubCountCache.at });
+  } catch (error) {
+    res.status(503).json({ ok: false, error: error.message });
+  }
+});
+
 app.get("/api/health", (_req, res) => {
   const mem = process.memoryUsage();
   res.json({
