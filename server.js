@@ -3270,6 +3270,16 @@ app.post("/webhooks/kick", (req, res) => {
         createdAt: payload.created_at || new Date().toISOString(),
         messageId: payload.message_id || payload.id || null,
       });
+      // 2026-12-14: webhook chat counts toward na5ty.com watch time too (it only came from the
+      // Pusher monitor, so a channel whose socket was down got 0 minutes). recorded is null for a
+      // message the Pusher monitor already counted, so each message counts once.
+      if (recorded) {
+        try {
+          require("./lib/watch-time").noteChat(resolved.slug, payload.sender.username);
+        } catch (error) {
+          console.warn(`[kick-rewards] watch time: ${error.message}`);
+        }
+      }
       if (recorded?.controlEvent?.action === "balance") {
         require("./lib/kick-balance-reply")
           .maybeReplyBalance(resolved.slug, payload.sender.username, recorded.controlEvent)
